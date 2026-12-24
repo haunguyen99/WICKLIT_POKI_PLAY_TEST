@@ -186,7 +186,7 @@ body.cg-column #canvas {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":8349768,"index.wasm":20403871},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":6202876,"index.wasm":20403871},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 // CG-02: the portal presets export with canvas resize policy "None" (0). The shell then sizes
 // the canvas itself: the whole window when it is portrait, otherwise a centred column with the
@@ -209,7 +209,8 @@ const CG_MODE = GODOT_CONFIG['canvasResizePolicy'] === 0;
 			w = Math.floor(H * CG_COLUMN);
 			x = Math.floor((W - w) / 2);
 		}
-		const dpr = window.devicePixelRatio || 1;
+		const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+		const dpr = Math.min(window.devicePixelRatio || 1, isIOS ? 1.5 : 2);
 		canvas.style.left = x + 'px';
 		canvas.style.width = w + 'px';
 		canvas.style.height = H + 'px';
@@ -317,6 +318,18 @@ const LOAD_LOGO = LOAD_VI ? 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA0gAA
 		setStatusMode('notice');
 		initializing = false;
 	}
+
+	window.addEventListener('error', function (ev) {
+		if (initializing) {
+			displayFailureNotice((ev && ev.message) || 'Runtime error');
+		}
+	});
+	window.addEventListener('unhandledrejection', function (ev) {
+		if (initializing) {
+			const r = ev && ev.reason;
+			displayFailureNotice((r && r.message) ? r.message : String(r || 'Promise rejected'));
+		}
+	});
 
 	const missing = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
