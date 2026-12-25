@@ -319,15 +319,42 @@ const LOAD_LOGO = LOAD_VI ? 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA0gAA
 		initializing = false;
 	}
 
+	// Post-init diagnostic overlay: stays hidden unless a JS/WASM/WebGL/Godot error occurs.
+	const diagErrors = [];
+	let diagBox = null;
+	function pushDiag(tag, msg) {
+		const line = '[' + tag + '] ' + String(msg || '');
+		console.error(line);
+		if (diagErrors.length >= 12) return;
+		diagErrors.push(line);
+		if (!diagBox) {
+			diagBox = document.createElement('div');
+			diagBox.style.cssText = 'position:fixed;top:6px;left:6px;right:6px;z-index:99999;background:rgba(20,12,24,0.92);color:#FF9BB3;border:1px solid #FF5577;border-radius:8px;padding:8px;font:12px/1.35 monospace;white-space:pre-wrap;word-break:break-word;max-height:45vh;overflow:auto;pointer-events:auto;';
+			document.body.appendChild(diagBox);
+		}
+		diagBox.textContent = diagErrors.join('\n');
+	}
+	const cvEl = document.getElementById('canvas');
+	if (cvEl) {
+		cvEl.addEventListener('webglcontextlost', function (ev) {
+			pushDiag('WEBGL', 'webglcontextlost (' + cvEl.width + 'x' + cvEl.height + ')');
+		});
+	}
 	window.addEventListener('error', function (ev) {
+		const msg = (ev && ev.message) || 'Runtime error';
 		if (initializing) {
-			displayFailureNotice((ev && ev.message) || 'Runtime error');
+			displayFailureNotice(msg);
+		} else {
+			pushDiag('JS', msg);
 		}
 	});
 	window.addEventListener('unhandledrejection', function (ev) {
+		const r = ev && ev.reason;
+		const msg = (r && r.message) ? r.message : String(r || 'Promise rejected');
 		if (initializing) {
-			const r = ev && ev.reason;
-			displayFailureNotice((r && r.message) ? r.message : String(r || 'Promise rejected'));
+			displayFailureNotice(msg);
+		} else {
+			pushDiag('PROMISE', msg);
 		}
 	});
 
@@ -369,6 +396,9 @@ const LOAD_LOGO = LOAD_VI ? 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA0gAA
 	} else {
 		setStatusMode('progress');
 		engine.startGame({
+			'onPrintError': function (text) {
+				pushDiag('GODOT', text);
+			},
 			'onProgress': function (current, total) {
 				// the wick only moves forward; unknown total keeps it where it is
 				if (current > 0 && total > 0) {
